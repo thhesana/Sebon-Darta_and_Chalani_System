@@ -1,0 +1,9 @@
+SELECT *
+FROM vw_Chalani_Report
+ORDER BY 
+    CASE 
+        WHEN chalani_approved_datetime IS NULL THEN 0 
+        ELSE 1 
+    END,
+    fy,
+    chalani_number DESC;

@@ -1,0 +1,10 @@
+EXEC [dbo].[usp_Request_Chalani_SEBON]
+    @chalani_date                       = '2025-10-15',
+    @chalani_patra_sankhya              = N'पत्र-२०८१/०८२-०१',
+    @chalani_patra_date                 = '2025-10-15',
+    @chalani_subject                    = N'Test Chalani Subject',
+    @patra_receiver_for_chalani         = N'Ministry of Finance',
+    @patra_receiver_for_chalani_AS_CC   = N'SEBON Office',
+    @remarks                            = N'Demo request remark',
+    @sebon_user                         = 66,
+    @chalani_requester_empCode          = 'SEBON-S-26'

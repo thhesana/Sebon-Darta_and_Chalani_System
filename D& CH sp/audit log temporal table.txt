@@ -1,0 +1,46 @@
+SELECT
+    OfficeList_id,
+    officeList_engName,
+    officeList_NepaliName,
+    ValidFrom,
+    ValidTo
+FROM dbo.OfficeList
+FOR SYSTEM_TIME ALL
+WHERE OfficeList_id = ?
+ORDER BY ValidFrom;
+
+
+---------------------------------------
+
+
+WITH History AS
+(
+    SELECT
+        OfficeList_id,
+        officeList_engName,
+        officeList_NepaliName,
+        ValidFrom,
+        ValidTo,
+        LAG(officeList_engName) OVER
+            (PARTITION BY OfficeList_id ORDER BY ValidFrom) AS PrevEngName,
+        LAG(officeList_NepaliName) OVER
+            (PARTITION BY OfficeList_id ORDER BY ValidFrom) AS PrevNepName
+    FROM dbo.OfficeList
+    FOR SYSTEM_TIME ALL
+)
+SELECT
+    OfficeList_id,
+    PrevEngName,
+    officeList_engName AS NewEngName,
+    PrevNepName,
+    officeList_NepaliName AS NewNepName,
+    ValidFrom,
+    ValidTo
+FROM History
+WHERE
+    PrevEngName IS NOT NULL
+    AND (
+        PrevEngName <> officeList_engName
+        OR PrevNepName <> officeList_NepaliName
+    )
+ORDER BY OfficeList_id, ValidFrom;
