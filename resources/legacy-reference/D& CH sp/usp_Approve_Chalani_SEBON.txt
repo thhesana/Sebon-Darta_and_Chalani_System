@@ -1,0 +1,3 @@
+EXEC [dbo].[usp_Approve_Chalani_SEBON]
+    @Chalani_SEBON_id   = 5,    -- ID of the pending chalani request to approve
+    @approved_by_user   = 15     -- User ID of the approving officer

@@ -1,0 +1,270 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   DARTA & CHALANI SYSTEM — CENTRALISED THEME
+   Single source of truth for typography, color and shared components.
+   Loaded once via resources/views/layouts/app.blade.php.
+═══════════════════════════════════════════════════════════════════════════ */
+
+:root {
+  /* ── Typography ──────────────────────────────────────────────────────── */
+  --ff-body:    'Plus Jakarta Sans', 'Segoe UI', Arial, sans-serif;
+  --ff-nep:     'Kalimati', 'Noto Sans Devanagari', sans-serif;
+  --ff-mono:    'JetBrains Mono', 'DM Mono', monospace;
+  --ff-display: 'Instrument Serif', Georgia, serif;
+
+  --fs-xs:   .75rem;    /* 12px */
+  --fs-sm:   .8125rem;  /* 13px */
+  --fs-base: .875rem;   /* 14px */
+  --fs-md:   .95rem;    /* 15.2px */
+  --fs-lg:   1.15rem;   /* 18.4px */
+  --fs-xl:   1.5rem;    /* 24px */
+  --fs-2xl:  2rem;      /* 32px */
+
+  /* ── Brand palette ───────────────────────────────────────────────────── */
+  --navy:       #0f2744;
+  --navy-mid:   #17325c;
+  --navy-light: #2358a0;
+  --gold:       #c8922a;
+  --gold-lt:    #f0c060;
+  --gold-dk:    #a3741c;
+
+  --accent:     #2563eb;
+  --accent-dk:  #1d4ed8;
+  --accent-lt:  #dbeafe;
+
+  /* ── Semantic ─────────────────────────────────────────────────────────── */
+  --danger:     #dc2626;
+  --danger-dk:  #b91c1c;
+  --danger-bg:  #fef2f2;
+  --danger-bd:  #fca5a5;
+
+  --success:    #166534;
+  --success-bg: #f0fdf4;
+  --success-bd: #86efac;
+
+  --warning:    #92400e;
+  --warning-bg: #fffbeb;
+  --warning-bd: #fcd34d;
+
+  /* ── Neutrals ─────────────────────────────────────────────────────────── */
+  --ink:        #0f172a;
+  --ink-soft:   #334155;
+  --ink-muted:  #64748b;
+  --ink-faint:  #94a3b8;
+  --line:       #e2e8f0;
+  --line-soft:  #f0f4f8;
+  --surface:    #ffffff;
+  --ground:     #f5f7fa;
+
+  /* ── Shape / elevation ────────────────────────────────────────────────── */
+  --r-sm: 6px;
+  --r:    10px;
+  --r-lg: 14px;
+  --shadow-sm: 0 1px 4px rgba(15,32,68,.08);
+  --shadow:    0 4px 20px rgba(15,32,68,.10);
+  --shadow-lg: 0 8px 40px rgba(15,32,68,.14);
+}
+
+/* ── Base ─────────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; }
+
+body {
+  font-family: var(--ff-body);
+  font-size: var(--fs-base);
+  color: var(--ink);
+  background: var(--ground);
+}
+
+/* Nepali text anywhere in the app renders in Kalimati */
+.nep, .nepali, .nepali-input, [lang="ne"] {
+  font-family: var(--ff-nep) !important;
+}
+.mono { font-family: var(--ff-mono); }
+.font-display { font-family: var(--ff-display); }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SHARED HEADER / NAVBAR  (used by layouts/app.blade.php)
+═══════════════════════════════════════════════════════════════════════════ */
+.dc-header {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+    background: var(--surface);
+    height: 60px;
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 0 28px;
+    border-bottom: 3px solid var(--navy);
+    box-shadow: var(--shadow-sm);
+    font-family: var(--ff-body);
+}
+.dc-brand { display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.dc-brand img { height: 40px; width: auto; }
+.dc-brand-text { display: flex; flex-direction: column; line-height: 1.2; }
+.dc-brand-text .main-title { font-size: var(--fs-md); font-weight: 700; color: var(--navy); letter-spacing: .3px; }
+.dc-brand-text .sub-title { font-size: var(--fs-xs); color: var(--ink-muted); font-weight: 400; }
+
+.dc-header-right { display: flex; align-items: center; gap: 20px; flex-shrink: 0; }
+.dc-welcome { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); color: var(--ink-soft); white-space: nowrap; }
+.dc-welcome .avatar {
+    width: 32px; height: 32px; border-radius: 50%;
+    background: var(--navy); color: #fff;
+    display: flex; align-items: center; justify-content: center;
+    font-size: var(--fs-sm); font-weight: 700; flex-shrink: 0;
+}
+.dc-welcome .uname { font-weight: 700; color: var(--navy); }
+
+.dc-logout-btn {
+    display: flex; align-items: center; gap: 6px;
+    background: var(--danger); color: #fff;
+    padding: 7px 16px; border: none; cursor: pointer; border-radius: var(--r-sm);
+    font-family: var(--ff-body); font-size: var(--fs-sm); font-weight: 600;
+    transition: background 0.2s, transform 0.1s; white-space: nowrap;
+}
+.dc-logout-btn:hover { background: var(--danger-dk); transform: translateY(-1px); }
+.dc-logout-btn:active { transform: translateY(0); }
+
+.dc-navbar {
+    position: fixed; top: 60px; left: 0; right: 0; z-index: 1001;
+    background: var(--navy);
+    height: 45px;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 3px 6px rgba(0,0,0,0.20);
+}
+.dc-navbar > a {
+    color: #94a3b8; padding: 0 18px; text-decoration: none;
+    font-family: var(--ff-body);
+    font-size: 12.5px; font-weight: 600; letter-spacing: 0.5px;
+    height: 45px; display: flex; align-items: center; white-space: nowrap;
+    border-bottom: 3px solid transparent;
+    transition: color 0.2s, background 0.2s, border-color 0.2s;
+}
+.dc-navbar > a .nep { font-size: 12.5px; font-weight: 600; }
+.dc-navbar > a:hover, .dc-navbar > a.active {
+    color: #ffffff; background: rgba(255,255,255,0.07); border-bottom-color: var(--accent);
+}
+
+.dc-dropdown { position: relative; height: 45px; display: flex; align-items: center; }
+.dc-dropdown-trigger {
+    color: #94a3b8; padding: 0 18px;
+    font-family: var(--ff-body);
+    font-size: 12.5px; font-weight: 600; letter-spacing: 0.5px;
+    height: 45px; display: flex; align-items: center; gap: 5px; white-space: nowrap;
+    border-bottom: 3px solid transparent; cursor: pointer; user-select: none;
+    transition: color 0.2s, background 0.2s, border-color 0.2s;
+    background: transparent; border-top: none; border-left: none; border-right: none;
+    outline: none; text-decoration: none;
+}
+.dc-dropdown-trigger:hover, .dc-dropdown:hover .dc-dropdown-trigger {
+    color: #ffffff; background: rgba(255,255,255,0.07); border-bottom-color: var(--accent);
+}
+.dc-dropdown-trigger .arrow { font-size: 9px; transition: transform 0.2s; display: inline-block; }
+.dc-dropdown:hover .dc-dropdown-trigger .arrow { transform: rotate(180deg); }
+
+.dc-dropdown-menu {
+    display: none; position: absolute; top: 45px; left: 0; min-width: 180px;
+    background: var(--surface); border: 1px solid var(--line);
+    border-top: 3px solid var(--accent); border-radius: 0 0 8px 8px;
+    box-shadow: var(--shadow-lg); z-index: 2000; overflow: hidden;
+}
+.dc-dropdown:hover .dc-dropdown-menu { display: block; }
+.dc-dropdown-menu a {
+    display: block; padding: 10px 16px;
+    font-family: var(--ff-body);
+    font-size: var(--fs-sm); font-weight: 500;
+    color: var(--ink-soft) !important; background: var(--surface) !important;
+    text-decoration: none; border-bottom: 1px solid var(--line-soft);
+    transition: background 0.15s, color 0.15s; white-space: nowrap;
+}
+.dc-dropdown-menu a:last-child { border-bottom: none; }
+.dc-dropdown-menu a:hover { background: var(--accent-lt) !important; color: var(--accent-dk) !important; padding-left: 20px; }
+
+/* ══════════════════════════════════════════════════════════════════════════
+   SHARED PAGE CHROME  (adopted by list/report/form pages across modules)
+═══════════════════════════════════════════════════════════════════════════ */
+.page-header {
+    background: var(--navy); color: #fff;
+    padding: 18px 24px; border-radius: var(--r);
+    margin-bottom: 18px;
+    display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px;
+    font-family: var(--ff-body);
+}
+.page-header h4 { margin: 0; font-size: var(--fs-lg); font-weight: 700; }
+.page-header small { opacity: .75; font-size: var(--fs-xs); }
+
+.card, .table-card, .form-card {
+    background: var(--surface); border-radius: var(--r);
+    border: 1px solid var(--line); box-shadow: var(--shadow-sm);
+}
+
+.error-box {
+    background: var(--danger-bg); border: 1px solid var(--danger-bd); color: #991b1b;
+    padding: 12px 16px; border-radius: var(--r-sm); margin-bottom: 14px; font-size: var(--fs-sm);
+    font-family: var(--ff-body);
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────── */
+.btn {
+    display: inline-flex; align-items: center; gap: .4rem;
+    font-family: var(--ff-body); font-size: var(--fs-base); font-weight: 600;
+    border: none; border-radius: var(--r-sm); cursor: pointer; text-decoration: none;
+    padding: .55rem 1.2rem; transition: all .18s; white-space: nowrap;
+}
+.btn-primary { background: var(--navy); color: #fff; box-shadow: 0 2px 8px rgba(15,32,68,.2); }
+.btn-primary:hover { background: var(--navy-mid); transform: translateY(-1px); color: #fff; }
+.btn-gold { background: var(--gold); color: var(--navy); }
+.btn-gold:hover { background: var(--gold-lt); }
+.btn-ghost { background: transparent; color: var(--ink-muted); border: 1.5px solid var(--line); }
+.btn-ghost:hover { border-color: var(--ink-soft); color: var(--ink); background: var(--surface); }
+.btn-danger { background: var(--danger); color: #fff; }
+.btn-danger:hover { background: var(--danger-dk); }
+
+/* ── Tables (list/report pages) ──────────────────────────────────────── */
+.table-wrapper, .table-scroll { overflow-x: auto; }
+table.themed { width: 100%; border-collapse: collapse; font-size: var(--fs-sm); font-family: var(--ff-body); }
+table.themed thead th {
+    background: var(--navy); color: rgba(255,255,255,.92);
+    padding: .65rem .75rem; font-weight: 600; font-size: var(--fs-xs);
+    text-transform: uppercase; letter-spacing: .05em; text-align: left; white-space: nowrap;
+}
+table.themed tbody td { padding: .6rem .75rem; border-bottom: 1px solid var(--line-soft); vertical-align: middle; }
+table.themed tbody tr:hover { background: #f0f7ff; }
+
+/* ── Badges / pills ───────────────────────────────────────────────────── */
+.badge-pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: .22rem .6rem; border-radius: 20px;
+    font-size: var(--fs-xs); font-weight: 700; white-space: nowrap;
+    font-family: var(--ff-body);
+}
+.badge-success { background: var(--success-bg); color: var(--success); border: 1px solid var(--success-bd); }
+.badge-warning { background: var(--warning-bg); color: var(--warning); border: 1px solid var(--warning-bd); }
+.badge-danger  { background: var(--danger-bg);  color: var(--danger-dk); border: 1px solid var(--danger-bd); }
+.badge-neutral { background: var(--accent-lt);  color: var(--navy);      border: 1px solid #bfdbfe; }
+
+/* ── Alerts ───────────────────────────────────────────────────────────── */
+.alert-themed {
+    padding: .8rem 1.2rem; border-radius: var(--r); margin-bottom: 1rem;
+    font-size: var(--fs-base); font-weight: 500; display: flex; align-items: center; gap: .5rem;
+    font-family: var(--ff-body);
+}
+.alert-themed.success { background: var(--success-bg); color: var(--success); border-left: 4px solid var(--success); }
+.alert-themed.danger  { background: var(--danger-bg);  color: #7f1d1d;       border-left: 4px solid var(--danger); }
+.alert-themed.warning { background: var(--warning-bg); color: var(--warning); border-left: 4px solid var(--warning-bd); }
+
+/* ── Filter / toolbar panels ─────────────────────────────────────────── */
+.filter-panel, .toolbar {
+    background: var(--surface); border-radius: var(--r);
+    padding: 14px 16px; margin-bottom: 14px; border: 1px solid var(--line);
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    font-family: var(--ff-body);
+}
+
+/* ── Pagination ───────────────────────────────────────────────────────── */
+.pagination-wrap { display:flex; justify-content:center; align-items:center; gap:4px; padding:14px; flex-wrap:wrap; font-family: var(--ff-body); }
+.pagination-wrap a, .pagination-wrap span {
+    display:inline-flex; align-items:center; justify-content:center;
+    min-width:32px; height:32px; padding:0 8px;
+    border-radius:var(--r-sm); font-size: var(--fs-sm); text-decoration:none;
+    border:1px solid var(--line); color: var(--navy-light); background: var(--surface);
+}
+.pagination-wrap a:hover { background: var(--accent-lt); }
+.pagination-wrap span.current { background: var(--navy); color: #fff; border-color: var(--navy); font-weight:700; }
+.pagination-wrap span.disabled { color: var(--ink-faint); border-color: var(--line); }
+.pagination-wrap span.ellipsis { border:none; background:none; color: var(--ink-faint); min-width:20px; }

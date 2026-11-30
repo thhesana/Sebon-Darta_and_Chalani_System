@@ -1,0 +1,165 @@
+USE [Darta_Chalani_Centralise_System]
+GO
+/****** Object:  StoredProcedure [dbo].[usp_Request_Chalani_SEBON]    Script Date: 3/31/2026 12:06:02 PM ******/
+SET ANSI_NULLS ON
+GO
+SET QUOTED_IDENTIFIER ON
+GO
+ALTER PROCEDURE [dbo].[usp_Request_Chalani_SEBON]
+    @chalani_date                       DATE,
+    @chalani_patra_date                 DATE,
+    @chalani_patra_sankhya              NVARCHAR(100),
+    @chalani_subject                    NVARCHAR(500),
+    @patra_receiver_for_chalani         NVARCHAR(255),
+    @patra_receiver_for_chalani_AS_CC   NVARCHAR(255) = NULL,
+    @remarks                            NVARCHAR(1000) = NULL,
+    @sebon_user                         INT,
+    @chalani_requester_empCode          VARCHAR(50)
+AS
+BEGIN
+    SET NOCOUNT ON;
+    SET XACT_ABORT ON;
+
+    DECLARE @fiscal_year_master_id  INT;
+    DECLARE @fy_code                NVARCHAR(20);
+    DECLARE @fy_status              NVARCHAR(20);
+    DECLARE @new_chalani_id         INT;
+    DECLARE @emp_section_id         INT;
+    DECLARE @emp_division_id        INT;
+    DECLARE @emp_department_id      INT;
+
+    -- ── Auto-lookup emp_code → Section → Division ─────────────────
+    -- Chain: inv_empSectDivDept.emp_code
+    --          → inv_empSectDivDept.Section_id
+    --              → inv_Section.division_id (used as dept too)
+    SELECT
+        @emp_section_id     = e.Section_id,
+        @emp_division_id    = s.division_id,
+        @emp_department_id  = s.division_id     -- mapped to division_id (1,2,3,4)
+    FROM [Employee Insurance Detail].dbo.inv_empSectDivDept e
+    JOIN [Employee Insurance Detail].dbo.inv_Section s
+        ON s.Section_id = e.Section_id
+    WHERE e.emp_code = @chalani_requester_empCode;
+
+    -- ── Validate emp_code exists ──────────────────────────────────
+    IF @emp_section_id IS NULL
+    BEGIN
+        RAISERROR('Employee code not found in the system.', 16, 1);
+        RETURN;
+    END
+
+    -- ── STEP 1: Auto-detect FY from chalani_date ─────────────────
+    SELECT
+        @fiscal_year_master_id  = fiscal_year_master_id,
+        @fy_code                = fy,
+        @fy_status              = fy_status
+    FROM [dbo].[fiscal_year_master]
+    WHERE @chalani_date BETWEEN fy_startdate AND fy_enddate;
+
+    -- ── STEP 2: Validate FY found ─────────────────────────────────
+    IF @fiscal_year_master_id IS NULL
+    BEGIN
+        RAISERROR('No fiscal year found for the given chalani date.', 16, 1);
+        RETURN;
+    END
+
+    -- ── STEP 3: Validate FY is active ────────────────────────────
+    IF @fy_status <> 'ACTIVE'
+    BEGIN
+        RAISERROR('The fiscal year for the given chalani date is not active.', 16, 1);
+        RETURN;
+    END
+
+    BEGIN TRANSACTION;
+
+        -- ── STEP 4: Insert into Chalani_SEBON ────────────────────
+        INSERT INTO [dbo].[Chalani_SEBON]
+        (
+            fiscal_year_master_id,
+            chalani_number,
+            chalani_date,
+            chalani_patra_sankhya,
+            chalani_patra_date,
+            chalani_subject,
+            patra_receiver_for_chalani,
+            patra_receiver_for_chalani_AS_CC,
+            remarks,
+            sebon_user,
+            chalani_requested_datetime,
+            chalani_approved_datetime
+        )
+        VALUES
+        (
+            @fiscal_year_master_id,
+            NULL,
+            @chalani_date,
+            @chalani_patra_sankhya,
+            @chalani_patra_date,
+            @chalani_subject,
+            @patra_receiver_for_chalani,
+            @patra_receiver_for_chalani_AS_CC,
+            @remarks,
+            @sebon_user,
+            GETDATE(),
+            NULL
+        );
+
+        SET @new_chalani_id = SCOPE_IDENTITY();
+
+        -- ── STEP 5: Insert into Chalani_SEBON_Requester ──────────
+        INSERT INTO [dbo].[Chalani_SEBON_Requester]
+        (
+            Chalani_SEBON_id,
+            chalani_requester_empCode,
+            emp_section_id,
+            emp_division_id,
+            emp_department_id,
+            created_date,
+            mail_sent_to_supervisor
+        )
+        VALUES
+        (
+            @new_chalani_id,
+            @chalani_requester_empCode,
+            @emp_section_id,
+            @emp_division_id,
+            @emp_department_id,
+            GETDATE(),
+            0
+        );
+
+    COMMIT TRANSACTION;
+
+    -- ── STEP 6: Return complete record ───────────────────────────
+    SELECT
+        c.Chalani_SEBON_id,
+        f.fy,
+        f.fiscal_year_master_id,
+        c.chalani_number,
+        c.chalani_patra_sankhya,
+        c.chalani_date,
+        c.chalani_patra_date,
+        c.chalani_subject,
+        c.patra_receiver_for_chalani,
+        c.patra_receiver_for_chalani_AS_CC,
+        c.remarks,
+        c.sebon_user,
+        c.chalani_requested_datetime,
+        c.chalani_approved_datetime,
+        -- Requester info
+        r.chalani_requester_id,
+        r.chalani_requester_empCode,
+        r.emp_section_id,
+        sec.SectionName,
+        r.emp_division_id,
+        r.emp_department_id,
+        r.mail_sent_to_supervisor
+    FROM [dbo].[Chalani_SEBON] c
+    JOIN [dbo].[fiscal_year_master] f
+        ON f.fiscal_year_master_id = c.fiscal_year_master_id
+    JOIN [dbo].[Chalani_SEBON_Requester] r
+        ON r.Chalani_SEBON_id = c.Chalani_SEBON_id
+    JOIN [Employee Insurance Detail].dbo.inv_Section sec
+        ON sec.Section_id = r.emp_section_id
+    WHERE c.Chalani_SEBON_id = @new_chalani_id;
+END;

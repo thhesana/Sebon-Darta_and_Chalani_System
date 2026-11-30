@@ -1,0 +1,17 @@
+
+-- ── Test call ─────────────────────────────────────────────────────────────────
+DECLARE @id      BIGINT,
+        @dartaNo INT;
+
+EXEC usp_Insert_Darta_SEBON
+    @DARTA_MITI             = '2025-09-15',
+    @DARTA_PATRA_SANKHYA    = 'SEBON/2081/001',
+    @DARTA_PATRA_MITI       = '2081-09-10',
+    @OfficeList_id          = 12,
+    @darta_subject          = N'Test darta subject',
+    @darta_user_id          = 3,
+    @New_Darta_SEBON_ID     = @id      OUTPUT,
+    @New_DARTA_NUMBER       = @dartaNo OUTPUT;
+
+SELECT @id AS InsertedID, @dartaNo AS AssignedDartaNumber;
+GO
