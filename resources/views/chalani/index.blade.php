@@ -401,8 +401,7 @@ td {
 
                 <colgroup>
                     <col style="width: 44px;">
-                    <col style="width: 68px;">
-                    <col style="width: 78px;">
+                    <col style="width: 130px;">
                     <col style="width: 120px;">
                     <col style="width: 88px;">
                     <col style="width: 72px;">
@@ -417,8 +416,7 @@ td {
                 <thead>
                     <tr>
                         <th style="text-align:center;">क्र.स.</th>
-                        <th>आ.व.</th>
-                        <th>चलानी न.</th>
+                        <th>आ.व.-चलानी न.</th>
                         <th>माग गर्ने कर्मचारी</th>
                         <th>चलानी मिति</th>
                         <th>पत्र संख्या</th>
@@ -453,11 +451,9 @@ td {
 
                         <td class="td-sn">{{ $loop->iteration + $offset }}</td>
 
-                        <td><span class="fy-badge">{{ $row->fy ?? '' }}</span></td>
-
                         <td>
                             @if(!empty($row->chalani_number))
-                                <span class="cn-badge">{{ $row->chalani_number }}</span>
+                                <span class="cn-badge">{{ !empty($row->fy) ? trim($row->fy).'-' : '' }}{{ $row->chalani_number }}</span>
                             @else
                                 <span class="cn-empty">—</span>
                             @endif
@@ -510,7 +506,7 @@ td {
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="12">
+                        <td colspan="11">
                             <div class="empty-state">
                                 <div class="empty-icon"><i class="bi bi-inbox"></i></div>
                                 <p>No Chalani records found.</p>

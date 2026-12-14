@@ -102,6 +102,26 @@ class ChalaniController extends Controller
             return response()->json(['success' => false, 'message' => 'SP execution FAILED: '.$e->getMessage()]);
         }
 
+        [$mailSent, $mailDebug] = $this->sendApprovalEmail($chalaniId, $approverEmpCode);
+
+        return response()->json([
+            'success' => true,
+            'message' => $mailSent
+                ? 'Chalani approved and notification email sent successfully.'
+                : 'Chalani approved. Note: email notification was not sent — check mail_notification for details.',
+            'mail_notification' => array_merge(['mail_sent' => $mailSent], $mailDebug),
+        ]);
+    }
+
+    /**
+     * Sends the "Chalani Number Assigned" email to the requester (CC: बोधार्थ)
+     * and sets mail_sent_to_requester_emp = 1 on success.
+     * Used by approve(); can also be called on its own to resend.
+     *
+     * @return array{0: bool, 1: array} [mailSent, mailDebug]
+     */
+    public function sendApprovalEmail(int $chalaniId, string $approverEmpCode): array
+    {
         $fetchSql = "
             SELECT TOP 1
                 csr.chalani_requester_id,
@@ -109,6 +129,7 @@ class ChalaniController extends Controller
                 csr.chalani_requester_empCode,
                 csr.mail_sent_to_requester_emp,
                 cs.chalani_number,
+                fym.fy AS FY_NAME,
                 cs.chalani_subject,
                 cs.patra_receiver_for_chalani,
                 cs.patra_receiver_for_chalani_AS_CC,
@@ -117,6 +138,8 @@ class ChalaniController extends Controller
                 req.Gender   AS RequesterGender,
                 approver.EmpName AS ApproverName
             FROM [Darta_Chalani_Centralise_System].[dbo].[Chalani_SEBON] cs
+            LEFT JOIN [Darta_Chalani_Centralise_System].[dbo].[fiscal_year_master] fym
+                ON cs.fiscal_year_master_id = fym.fiscal_year_master_id
             LEFT JOIN [Darta_Chalani_Centralise_System].[dbo].[Chalani_SEBON_Requester] csr
                 ON cs.Chalani_SEBON_id = csr.Chalani_SEBON_id
             LEFT JOIN [".config('database.employee_db_bracket')."].[dbo].[Employee_Information] req
@@ -186,7 +209,10 @@ class ChalaniController extends Controller
         } else {
             $requesterName = e($row->RequesterName ?? 'Employee');
             $requesterEmail = trim($row->RequesterEmail);
-            $chalaniNo = e($this->toNepaliDigits((string) ($row->chalani_number ?? '')));
+            $fyName = trim((string) ($row->FY_NAME ?? ''));
+            $chalaniNo = e($this->toNepaliDigits(
+                ($fyName !== '' ? $fyName.'-' : '').(string) ($row->chalani_number ?? '')
+            ));
             $chalaniSubj = e($row->chalani_subject ?? '');
             $receiver = e($row->patra_receiver_for_chalani ?? '');
             $receiverCcRaw = trim((string) ($row->patra_receiver_for_chalani_AS_CC ?? ''));
@@ -284,13 +310,7 @@ class ChalaniController extends Controller
             }
         }
 
-        return response()->json([
-            'success' => true,
-            'message' => $mailSent
-                ? 'Chalani approved and notification email sent successfully.'
-                : 'Chalani approved. Note: email notification was not sent — check mail_notification for details.',
-            'mail_notification' => array_merge(['mail_sent' => $mailSent], $mailDebug),
-        ]);
+        return [$mailSent, $mailDebug];
     }
 
     private function sendViaGraph(

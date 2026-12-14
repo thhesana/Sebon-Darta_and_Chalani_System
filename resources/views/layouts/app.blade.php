@@ -37,6 +37,10 @@ body { padding-top: 105px; }
 @keyframes dc-pending-blink {
     50% { opacity: 0; }
 }
+
+.dc-welcome-link { text-decoration: none; padding: 4px 10px 4px 4px; border-radius: 999px; transition: background .15s; }
+.dc-welcome-link:hover, .dc-welcome-link.active { background: var(--line-soft); }
+.dc-welcome-link:hover .uname { text-decoration: underline; }
 </style>
 @stack('styles')
 </head>
@@ -53,10 +57,11 @@ body { padding-top: 105px; }
     </a>
 
     <div class="dc-header-right">
-        <div class="dc-welcome">
+        <a href="{{ route('profile.index') }}" title="My Profile"
+           class="dc-welcome dc-welcome-link {{ request()->routeIs('profile.*') ? 'active' : '' }}">
             <div class="avatar">{{ strtoupper(substr(auth()->user()->username ?? 'U', 0, 1)) }}</div>
             <span>Welcome :<span class="uname">{{ auth()->user()->username ?? 'User' }}</span></span>
-        </div>
+        </a>
         <form method="POST" action="{{ route('logout') }}" style="margin:0;">
             @csrf
             <button class="dc-logout-btn" type="submit">

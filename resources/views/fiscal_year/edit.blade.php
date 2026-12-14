@@ -26,35 +26,11 @@ body { background: var(--ground); font-family: var(--ff-body); }
         <div class="alert alert-danger">{{ $errors['db'] }}</div>
     @endif
 
-    <form method="POST" action="{{ route('fiscal-years.update', $id) }}">
+    <form id="fyForm" method="POST" action="{{ route('fiscal-years.update', $id) }}" novalidate
+          data-validate-url="{{ route('fiscal-years.validate') }}" data-id="{{ $id }}">
         @csrf
 
-        <div class="mb-3">
-            <label>Fiscal Year</label>
-            <input type="text" name="fy" class="form-control"
-                   value="{{ $form['fy'] }}">
-            <small class="text-danger">{{ $errors['fy'] ?? '' }}</small>
-        </div>
-
-        <div class="mb-3">
-            <label>Start Date</label>
-            <input type="date" name="fy_startdate" class="form-control"
-                   value="{{ $form['fy_startdate'] }}">
-        </div>
-
-        <div class="mb-3">
-            <label>End Date</label>
-            <input type="date" name="fy_enddate" class="form-control"
-                   value="{{ $form['fy_enddate'] }}">
-        </div>
-
-        <div class="mb-3">
-            <label>Status</label>
-            <select name="fy_status" class="form-control">
-                <option value="Active" {{ $form['fy_status'] == 'Active' ? 'selected' : '' }}>Active</option>
-                <option value="Inactive" {{ $form['fy_status'] == 'Inactive' ? 'selected' : '' }}>Inactive</option>
-            </select>
-        </div>
+        @include('fiscal_year._fields')
 
         <div class="d-flex justify-content-between">
             <a href="{{ route('fiscal-years.index') }}" class="btn btn-secondary">Back</a>

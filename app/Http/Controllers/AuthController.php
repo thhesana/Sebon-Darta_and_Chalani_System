@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\DartaChalaniUser;
+use App\Support\LoginActivity;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -18,7 +19,7 @@ class AuthController extends Controller
     public function showLogin()
     {
         if (Auth::check()) {
-            return redirect()->route('dashboard');
+            return redirect()->route('profile.index');
         }
 
         return view('auth.login', ['error' => '']);
@@ -27,7 +28,7 @@ class AuthController extends Controller
     public function login(Request $request)
     {
         if (Auth::check()) {
-            return redirect()->route('dashboard');
+            return redirect()->route('profile.index');
         }
 
         $username = trim((string) $request->input('username'));
@@ -39,8 +40,10 @@ class AuthController extends Controller
         if ($user) {
             if (! $user->isActive()) {
                 $error = 'Your account is not active. Please contact admin.';
+                LoginActivity::record($request, (int) $user->user_id, $user->username, LoginActivity::FAILED, 'Account not active');
             } elseif ($user->password_hash === $password) {
                 // Plain text password on file → force password change
+                LoginActivity::record($request, (int) $user->user_id, $user->username, LoginActivity::PASSWORD_CHANGE_REQUIRED, 'Sent to change password');
                 session([
                     'force_change_user_id' => $user->user_id,
                     'force_change_username' => $user->username,
@@ -50,13 +53,16 @@ class AuthController extends Controller
             } elseif (Hash::check($password, $user->password_hash)) {
                 Auth::login($user);
                 $request->session()->regenerate();
+                LoginActivity::record($request, (int) $user->user_id, $user->username, LoginActivity::SUCCESS, 'Login successful');
 
-                return redirect()->route('dashboard');
+                return redirect()->route('profile.index');
             } else {
                 $error = 'Invalid password.';
+                LoginActivity::record($request, (int) $user->user_id, $user->username, LoginActivity::FAILED, 'Invalid password');
             }
         } else {
             $error = 'Username not found.';
+            LoginActivity::record($request, null, $username, LoginActivity::FAILED, 'Username not found');
         }
 
         return view('auth.login', [
@@ -105,6 +111,7 @@ class AuthController extends Controller
                     );
 
                     $passwordUpdated = true;
+                    LoginActivity::passwordChanged((int) session('force_change_user_id'));
                     session()->forget(['force_change_user_id', 'force_change_username']);
                 } else {
                     $error = 'New password and confirmation do not match!';

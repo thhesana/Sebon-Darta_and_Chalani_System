@@ -252,7 +252,7 @@ body {
 
                     <div class="row">
                         दर्ता नं. :
-                        <span class="dotted">{{ $row->DARTA_NUMBER }}</span>
+                        <span class="dotted">{{ ! empty($row->FY_NAME) ? trim($row->FY_NAME).'-' : '' }}{{ $row->DARTA_NUMBER }}</span>
                     </div>
                     <div class="row">
                         मिति &nbsp;&nbsp;:

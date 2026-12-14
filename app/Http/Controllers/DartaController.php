@@ -385,9 +385,12 @@ class DartaController extends Controller
     public function print($id)
     {
         $row = DB::selectOne('
-            SELECT DARTA_NUMBER, CONVERT(varchar, DARTA_MITI, 23) AS DARTA_MITI_STR,
-                   CONVERT(varchar, createon, 108) AS CREATEON_TIME_STR
-            FROM dbo.Darta_SEBON WHERE Darta_SEBON_ID = ?
+            SELECT d.DARTA_NUMBER, f.fy AS FY_NAME,
+                   CONVERT(varchar, d.DARTA_MITI, 23) AS DARTA_MITI_STR,
+                   CONVERT(varchar, d.createon, 108) AS CREATEON_TIME_STR
+            FROM dbo.Darta_SEBON d
+            LEFT JOIN dbo.fiscal_year_master f ON d.fiscal_year_master_id = f.fiscal_year_master_id
+            WHERE d.Darta_SEBON_ID = ?
         ', [(int) $id]);
 
         abort_if(! $row, 404, 'Record not found.');

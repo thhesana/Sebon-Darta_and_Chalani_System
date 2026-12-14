@@ -19,5 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // Never keep typed passwords in the session when a form fails validation
+        // (profile Change Password and the forced change-password page use these names).
+        $exceptions->dontFlash(['old_password', 'new_password', 'confirm_password']);
     })->create();

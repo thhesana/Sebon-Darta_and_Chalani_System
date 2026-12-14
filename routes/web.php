@@ -10,6 +10,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\DebugController;
 use App\Http\Controllers\FiscalYearController;
 use App\Http\Controllers\OfficeController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SubjectSuggestController;
 use Illuminate\Support\Facades\Route;
 
@@ -21,10 +22,18 @@ Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 Route::get('/change-password', [AuthController::class, 'showChangePassword'])->name('password.change.show');
 Route::post('/change-password', [AuthController::class, 'changePassword'])->name('password.change.submit');
 
-Route::middleware('auth')->group(function () {
+// auth.session: a password change logs out the user's other sessions on their next request.
+Route::middleware(['auth', 'auth.session'])->group(function () {
 
     // ── Dashboard ────────────────────────────────────────────────────────
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
+
+    // ── My Profile ───────────────────────────────────────────────────────
+    Route::get('/profile', [ProfileController::class, 'index'])->name('profile.index');
+    Route::get('/profile/change-password', [ProfileController::class, 'showChangePassword'])->name('profile.password');
+    Route::post('/profile/change-password', [ProfileController::class, 'changePassword'])
+        ->middleware('throttle:5,1')   // at most 5 attempts per minute
+        ->name('profile.password.update');
 
     // ── Darta module ─────────────────────────────────────────────────────
     Route::get('/darta', [DartaController::class, 'index'])->name('darta.index');
@@ -63,6 +72,7 @@ Route::middleware('auth')->group(function () {
     Route::get('/fiscal-years', [FiscalYearController::class, 'index'])->name('fiscal-years.index');
     Route::get('/fiscal-years/create', [FiscalYearController::class, 'create'])->name('fiscal-years.create');
     Route::post('/fiscal-years', [FiscalYearController::class, 'store'])->name('fiscal-years.store');
+    Route::post('/fiscal-years/validate', [FiscalYearController::class, 'validateAjax'])->name('fiscal-years.validate');
     Route::get('/fiscal-years/{id}/edit', [FiscalYearController::class, 'edit'])->name('fiscal-years.edit');
     Route::post('/fiscal-years/{id}/edit', [FiscalYearController::class, 'update'])->name('fiscal-years.update');
 
