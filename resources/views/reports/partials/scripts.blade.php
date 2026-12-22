@@ -1,6 +1,6 @@
 {{-- Shared report scripts: BS date pickers, searchable dropdowns, CSV export, submit feedback --}}
 <script src="{{ asset('vendor/nepali-datepicker/5.0.6/nepali.datepicker.v5.0.6.min.js') }}"></script>
-<script src="{{ asset('js/bs-date.js') }}"></script>
+<script src="{{ asset('js/bs-date.js') }}?v={{ filemtime(public_path('js/bs-date.js')) }}"></script>
 <script src="{{ asset('vendor/jquery/3.7.1/jquery.min.js') }}"></script>
 <script src="{{ asset('vendor/select2/4.1.0-rc.0/select2.min.js') }}"></script>
 <script>

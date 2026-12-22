@@ -279,7 +279,7 @@ body {
 </style>
 
 <script src="{{ asset('vendor/nepali-datepicker/5.0.6/nepali.datepicker.v5.0.6.min.js') }}" type="text/javascript"></script>
-<script src="{{ asset('js/bs-date.js') }}"></script>
+<script src="{{ asset('js/bs-date.js') }}?v={{ filemtime(public_path('js/bs-date.js')) }}"></script>
 
 <div class="page-wrapper">
 <main class="main">
@@ -329,17 +329,14 @@ body {
               पत्र मिति  (BS) <span class="req">*</span>
             </label>
             <input class="field-input" type="date" id="DARTA_PATRA_MITI" name="DARTA_PATRA_MITI"
-                   value="{{ $form['DARTA_PATRA_MITI'] }}">
+                   value="{{ $form['DARTA_PATRA_MITI'] }}" max="{{ $today }}">
             <div class="bs-display empty" id="patraMitiBS">
               <span class="bs-icon">🗓</span>
               <span class="bs-label">AD</span>
               <span id="patraMitiBSVal">Select a date</span>
             </div>
-            @if(isset($errors['DARTA_PATRA_MITI']))
-              <span class="field-msg error">⚠ {{ $errors['DARTA_PATRA_MITI'] }}</span>
-            @else
-              <span class="field-msg hint">Date on the received letter</span>
-            @endif
+            <span class="field-msg error" id="patraMitiError" @if(!isset($errors['DARTA_PATRA_MITI'])) style="display:none" @endif>⚠ <span id="patraMitiErrorText">{{ $errors['DARTA_PATRA_MITI'] ?? '' }}</span></span>
+            <span class="field-msg hint" id="patraMitiHint" @if(isset($errors['DARTA_PATRA_MITI'])) style="display:none" @endif>Date on the received letter (cannot be after दर्ता मिति)</span>
           </div>
 
         </div>
@@ -446,9 +443,27 @@ document.addEventListener('DOMContentLoaded', function () {
   var patraMitiBSVal  = document.getElementById('patraMitiBSVal');
   adToBSDisplay(patraMitiInput.value, patraMitiBSVal, patraMitiBSWrap);
 
-  patraMitiInput.addEventListener('change', function () { adToBSDisplay(this.value, patraMitiBSVal, patraMitiBSWrap); });
-  patraMitiInput.addEventListener('input',  function () { adToBSDisplay(this.value, patraMitiBSVal, patraMitiBSWrap); });
+  patraMitiInput.addEventListener('change', function () { adToBSDisplay(this.value, patraMitiBSVal, patraMitiBSWrap); checkPatraMiti(); });
+  patraMitiInput.addEventListener('input',  function () { adToBSDisplay(this.value, patraMitiBSVal, patraMitiBSWrap); checkPatraMiti(); });
 });
+
+// पत्र मिति must be on or before दर्ता मिति (both are AD YYYY-MM-DD, so string comparison works)
+function checkPatraMiti() {
+  var patra = document.getElementById('DARTA_PATRA_MITI').value;
+  var darta = document.getElementById('DARTA_MITI').value;
+  var msg = '';
+  if (!patra) {
+    msg = 'Patra Miti is required.';
+  } else if (darta && patra > darta) {
+    msg = 'पत्र मिति cannot be after दर्ता मिति.';
+  }
+  var field = document.getElementById('DARTA_PATRA_MITI').closest('.field');
+  document.getElementById('patraMitiErrorText').textContent = msg;
+  document.getElementById('patraMitiError').style.display = msg ? '' : 'none';
+  document.getElementById('patraMitiHint').style.display  = msg ? 'none' : '';
+  field.classList.toggle('has-error', !!msg);
+  return !msg;
+}
 
 $(function () {
   var $office = $('#OfficeList_id');
@@ -658,7 +673,11 @@ $(function () {
     }
   });
 
-  $('#dartaForm').on('submit', function () {
+  $('#dartaForm').on('submit', function (e) {
+    if (!checkPatraMiti()) {
+      e.preventDefault();
+      return false;
+    }
     $list.hide();
     $('#submitBtn').prop('disabled', true).html('<span>⏳</span> Saving…');
   });

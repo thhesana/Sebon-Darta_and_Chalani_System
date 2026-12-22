@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\StoredProcedure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -108,7 +109,7 @@ class DartaController extends Controller
             ORDER BY officeList_engName
         ");
 
-        $today = now()->format('Y-m-d');
+        $today = $this->nepalToday();
 
         return view('darta.create', [
             'officeList' => $officeList,
@@ -125,62 +126,36 @@ class DartaController extends Controller
     }
 
     // ── add_darta.php (POST) ────────────────────────────────────────────────
+    // Laravel checks only the request's shape; every business rule, the fiscal
+    // year, the numbering and the transaction are in usp_Insert_Darta_SEBON_v2.
     public function store(Request $request)
     {
-        $today = now()->format('Y-m-d');
+        $today = $this->nepalToday();
 
         $form = [
-            'DARTA_MITI' => $today,
+            'DARTA_MITI' => $today,   // display only: the procedure uses the DB date
             'DARTA_PATRA_SANKHYA' => trim((string) $request->input('DARTA_PATRA_SANKHYA', '')),
             'DARTA_PATRA_MITI' => trim((string) $request->input('DARTA_PATRA_MITI', '')),
             'OfficeList_id' => trim((string) $request->input('OfficeList_id', '')),
             'darta_subject' => trim((string) $request->input('darta_subject', '')),
         ];
 
-        $errors = [];
-
-        if ($form['DARTA_PATRA_SANKHYA'] === '') {
-            $errors['DARTA_PATRA_SANKHYA'] = 'Patra Sankhya is required.';
-        }
-        if ($form['DARTA_PATRA_MITI'] === '') {
-            $errors['DARTA_PATRA_MITI'] = 'Patra Miti is required.';
-        }
-        if ($form['OfficeList_id'] === '' || ! is_numeric($form['OfficeList_id'])) {
-            $errors['OfficeList_id'] = 'Please select an office.';
-        }
-        if ($form['darta_subject'] === '') {
-            $errors['darta_subject'] = 'Subject is required.';
-        } elseif (mb_strlen($form['darta_subject']) > 500) {
-            $errors['darta_subject'] = 'Subject must be under 500 characters.';
-        }
+        $errors = $this->shapeErrors($form);
 
         if (empty($errors)) {
-            $spSql = "
-                DECLARE @NewID BIGINT, @NewNum INT;
-                EXEC dbo.usp_Insert_Darta_SEBON
-                    @DARTA_MITI          = ?,
-                    @DARTA_PATRA_SANKHYA = ?,
-                    @DARTA_PATRA_MITI    = ?,
-                    @OfficeList_id       = ?,
-                    @darta_subject       = ?,
-                    @darta_user_id       = ?,
-                    @New_Darta_SEBON_ID  = @NewID  OUTPUT,
-                    @New_DARTA_NUMBER    = @NewNum OUTPUT;
-                SELECT @NewID AS New_Darta_SEBON_ID, @NewNum AS New_DARTA_NUMBER;
-            ";
-            $params = [
-                $form['DARTA_MITI'], $form['DARTA_PATRA_SANKHYA'],
-                $form['DARTA_PATRA_MITI'], (int) $form['OfficeList_id'],
-                $form['darta_subject'], Auth::user()->user_id,
-            ];
-
             try {
-                $result = DB::select($spSql, $params);
-                $newDartaNo = $result[0]->New_DARTA_NUMBER ?? null;
+                $out = StoredProcedure::execute('usp_Insert_Darta_SEBON_v2', [
+                    'DARTA_PATRA_SANKHYA' => $form['DARTA_PATRA_SANKHYA'],
+                    'DARTA_PATRA_MITI' => $form['DARTA_PATRA_MITI'],
+                    'OfficeList_id' => (int) $form['OfficeList_id'],
+                    'darta_subject' => $form['darta_subject'],
+                    'darta_user_id' => (int) Auth::user()->user_id,
+                ], ['New_Darta_SEBON_ID' => 'INT', 'New_DARTA_NUMBER' => 'INT']);
 
-                return redirect()->route('darta.index', ['saved' => 1, 'no' => $newDartaNo]);
+                return redirect()->route('darta.index', ['saved' => 1, 'no' => $out['New_DARTA_NUMBER']]);
             } catch (\Throwable $e) {
-                $errors['db'] = 'Failed to save: '.$e->getMessage();
+                $errors += $this->procedureError($e,
+                    'Failed to save the Darta due to a database error. No record was created. Please try again or contact IT.');
             }
         }
 
@@ -200,23 +175,7 @@ class DartaController extends Controller
     // ── edit_darta.php (GET) ────────────────────────────────────────────────
     public function edit($id)
     {
-        $record = DB::selectOne('
-            SELECT
-                d.Darta_SEBON_ID,
-                d.DARTA_NUMBER,
-                d.DARTA_MITI,
-                d.DARTA_PATRA_SANKHYA,
-                d.DARTA_PATRA_MITI,
-                d.OfficeList_id,
-                d.darta_subject,
-                d.fiscal_year_master_id,
-                d.createon,
-                f.fy
-            FROM dbo.Darta_SEBON d
-            LEFT JOIN dbo.fiscal_year_master f
-                   ON d.fiscal_year_master_id = f.fiscal_year_master_id
-            WHERE d.Darta_SEBON_ID = ?
-        ', [(int) $id]);
+        $record = StoredProcedure::first('usp_Get_Darta_For_Edit_SEBON', ['Darta_SEBON_ID' => (int) $id]);
 
         if (! $record) {
             return redirect()->route('darta.index', ['error' => 'notfound']);
@@ -243,131 +202,55 @@ class DartaController extends Controller
             'form' => $form,
             'errors' => [],
             'recordId' => (int) $id,
+            'rowHash' => $record->RowHash,
         ]);
     }
 
     // ── edit_darta.php (POST) ───────────────────────────────────────────────
+    // Laravel checks only the request's shape; the lock, the "changed by someone
+    // else" check, the business rules and the transaction are in usp_Update_Darta_SEBON.
     public function update(Request $request, $id)
     {
         $recordId = (int) $id;
 
-        $record = DB::selectOne('
-            SELECT
-                d.Darta_SEBON_ID, d.DARTA_NUMBER, d.DARTA_MITI, d.DARTA_PATRA_SANKHYA,
-                d.DARTA_PATRA_MITI, d.OfficeList_id, d.darta_subject, d.fiscal_year_master_id,
-                d.createon, f.fy
-            FROM dbo.Darta_SEBON d
-            LEFT JOIN dbo.fiscal_year_master f ON d.fiscal_year_master_id = f.fiscal_year_master_id
-            WHERE d.Darta_SEBON_ID = ?
-        ', [$recordId]);
+        $record = StoredProcedure::first('usp_Get_Darta_For_Edit_SEBON', ['Darta_SEBON_ID' => $recordId]);
 
         if (! $record) {
             return redirect()->route('darta.index', ['error' => 'notfound']);
         }
 
         $form = [
-            'DARTA_MITI' => trim((string) $request->input('DARTA_MITI', '')),
+            'DARTA_MITI' => date('Y-m-d', strtotime($record->DARTA_MITI)),   // not editable
             'DARTA_PATRA_SANKHYA' => trim((string) $request->input('DARTA_PATRA_SANKHYA', '')),
             'DARTA_PATRA_MITI' => trim((string) $request->input('DARTA_PATRA_MITI', '')),
             'OfficeList_id' => trim((string) $request->input('OfficeList_id', '')),
             'darta_subject' => trim((string) $request->input('darta_subject', '')),
         ];
 
-        $errors = [];
+        // The RowHash the screen was opened with (not the current one), so a
+        // change by someone else in the meantime is detected.
+        $rowHash = trim((string) $request->input('RowHash', ''));
 
-        if ($form['DARTA_MITI'] === '') {
-            $errors['DARTA_MITI'] = 'Darta Miti is required.';
-        } elseif (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $form['DARTA_MITI'])) {
-            $errors['DARTA_MITI'] = 'Darta Miti must be a valid date (YYYY-MM-DD).';
-        }
-
-        if ($form['DARTA_PATRA_SANKHYA'] === '') {
-            $errors['DARTA_PATRA_SANKHYA'] = 'Patra Sankhya is required.';
-        } elseif (mb_strlen($form['DARTA_PATRA_SANKHYA']) > 255) {
-            $errors['DARTA_PATRA_SANKHYA'] = 'Patra Sankhya must be under 255 characters.';
-        }
-
-        if ($form['DARTA_PATRA_MITI'] === '') {
-            $errors['DARTA_PATRA_MITI'] = 'Patra Miti is required.';
-        } elseif (! preg_match('/^\d{4}-\d{2}-\d{2}$/', $form['DARTA_PATRA_MITI'])) {
-            $errors['DARTA_PATRA_MITI'] = 'Patra Miti must be a valid date (YYYY-MM-DD).';
-        }
-
-        if ($form['OfficeList_id'] === '' || ! ctype_digit($form['OfficeList_id'])) {
-            $errors['OfficeList_id'] = 'Please select an office.';
-        }
-
-        if ($form['darta_subject'] === '') {
-            $errors['darta_subject'] = 'Subject is required.';
-        } elseif (mb_strlen($form['darta_subject']) > 500) {
-            $errors['darta_subject'] = 'Subject must be under 500 characters.';
-        }
-
-        $newFiscalYearId = $record->fiscal_year_master_id;
-
-        if (empty($errors) && $form['DARTA_MITI'] !== date('Y-m-d', strtotime($record->DARTA_MITI))) {
-            $newFY = DB::selectOne('
-                SELECT fiscal_year_master_id, fy
-                FROM dbo.fiscal_year_master
-                WHERE ? BETWEEN fy_startdate AND fy_enddate
-            ', [$form['DARTA_MITI']]);
-
-            if (! $newFY) {
-                $errors['DARTA_MITI'] = 'No fiscal year found for this Darta Miti date.';
-            } else {
-                $newFiscalYearId = $newFY->fiscal_year_master_id;
-            }
+        $errors = $this->shapeErrors($form);
+        if (! preg_match('/^[0-9A-Fa-f]{64}$/', $rowHash)) {
+            $errors['db'] = 'The edit form is incomplete. Please open the record again and retry.';
         }
 
         if (empty($errors)) {
             try {
-                DB::beginTransaction();
+                StoredProcedure::execute('usp_Update_Darta_SEBON', [
+                    'Darta_SEBON_ID' => $recordId,
+                    'DARTA_PATRA_SANKHYA' => $form['DARTA_PATRA_SANKHYA'],
+                    'DARTA_PATRA_MITI' => $form['DARTA_PATRA_MITI'],
+                    'OfficeList_id' => (int) $form['OfficeList_id'],
+                    'darta_subject' => $form['darta_subject'],
+                    'RowHash' => $rowHash,
+                ], ['Rows_Affected' => 'INT']);
 
-                $cnt = (int) DB::selectOne(
-                    'SELECT COUNT(*) AS cnt FROM dbo.Darta_SEBON WHERE Darta_SEBON_ID = ?',
-                    [$recordId]
-                )->cnt;
-
-                if ($cnt !== 1) {
-                    DB::rollBack();
-                    $errors['db'] = 'Record not found. It may have been removed. No changes were made.';
-                } else {
-                    $affected = DB::update('
-                        UPDATE dbo.Darta_SEBON
-                        SET
-                            DARTA_MITI            = ?,
-                            DARTA_PATRA_SANKHYA   = ?,
-                            DARTA_PATRA_MITI      = ?,
-                            OfficeList_id         = ?,
-                            darta_subject         = ?,
-                            fiscal_year_master_id = ?
-                        WHERE Darta_SEBON_ID = ?
-                    ', [
-                        $form['DARTA_MITI'],
-                        $form['DARTA_PATRA_SANKHYA'],
-                        $form['DARTA_PATRA_MITI'],
-                        (int) $form['OfficeList_id'],
-                        $form['darta_subject'],
-                        $newFiscalYearId,
-                        $recordId,
-                    ]);
-
-                    if ($affected === 0 || $affected === 1) {
-                        DB::commit();
-
-                        return redirect()->route('darta.index', ['updated' => 1]);
-                    } else {
-                        DB::rollBack();
-                        $errors['db'] = 'Unexpected error: more than one row would have been affected. '
-                            .'Transaction rolled back. No data was changed.';
-                    }
-                }
+                return redirect()->route('darta.index', ['updated' => 1]);
             } catch (\Throwable $e) {
-                if (DB::transactionLevel() > 0) {
-                    DB::rollBack();
-                }
-                report($e);
-                $errors['db'] = 'Update failed due to a database error. Transaction rolled back. No data was changed.';
+                $errors += $this->procedureError($e,
+                    'Update failed due to a database error. No data was changed. Please try again or contact IT.');
             }
         }
 
@@ -378,7 +261,82 @@ class DartaController extends Controller
             ORDER BY officeList_engName
         ');
 
-        return view('darta.edit', compact('record', 'officeList', 'form', 'errors', 'recordId'));
+        return view('darta.edit', compact('record', 'officeList', 'form', 'errors', 'recordId', 'rowHash'));
+    }
+
+    /**
+     * Today's date in Nepal, for display and the date picker's limit only
+     * (the app runs on UTC; the procedures use the DB's GETDATE(), Nepal time).
+     */
+    private function nepalToday(): string
+    {
+        return now('Asia/Kathmandu')->format('Y-m-d');
+    }
+
+    /** True for a real calendar date written as YYYY-MM-DD. */
+    private function isValidYmd(string $value): bool
+    {
+        if (! preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $value, $m)) {
+            return false;
+        }
+
+        return checkdate((int) $m[2], (int) $m[3], (int) $m[1]);
+    }
+
+    /** Request-shape checks only (required, type, length); business rules are in the procedures. */
+    private function shapeErrors(array $form): array
+    {
+        $errors = [];
+
+        if ($form['DARTA_PATRA_SANKHYA'] === '') {
+            $errors['DARTA_PATRA_SANKHYA'] = 'Patra Sankhya is required.';
+        } elseif (mb_strlen($form['DARTA_PATRA_SANKHYA']) > 255) {
+            $errors['DARTA_PATRA_SANKHYA'] = 'Patra Sankhya must be 255 characters or fewer.';
+        }
+
+        if ($form['DARTA_PATRA_MITI'] === '') {
+            $errors['DARTA_PATRA_MITI'] = 'Patra Miti is required.';
+        } elseif (! $this->isValidYmd($form['DARTA_PATRA_MITI'])) {
+            $errors['DARTA_PATRA_MITI'] = 'Patra Miti must be a valid date.';
+        }
+
+        if ($form['OfficeList_id'] === '' || ! ctype_digit($form['OfficeList_id'])) {
+            $errors['OfficeList_id'] = 'Please select an office.';
+        }
+
+        if ($form['darta_subject'] === '') {
+            $errors['darta_subject'] = 'Subject is required.';
+        } elseif (mb_strlen($form['darta_subject']) > 500) {
+            $errors['darta_subject'] = 'Subject must be 500 characters or fewer.';
+        }
+
+        return $errors;
+    }
+
+    /**
+     * Maps a failed procedure call to [field => message]. A procedure's own
+     * THROW (50000+) is shown as written, next to its field; any other error
+     * shows $generic and its details go only to the log.
+     */
+    private function procedureError(\Throwable $e, string $generic): array
+    {
+        $message = StoredProcedure::userMessage($e);
+
+        if ($message === null) {
+            report($e);
+
+            return ['db' => $generic];
+        }
+
+        $field = match (StoredProcedure::errorNumber($e)) {
+            50301, 50302 => 'DARTA_PATRA_SANKHYA',
+            50303, 50304 => 'DARTA_PATRA_MITI',
+            50306, 50307 => 'darta_subject',
+            50308 => 'OfficeList_id',
+            default => 'db',
+        };
+
+        return [$field => $message];
     }
 
     // ── PRINT.php ────────────────────────────────────────────────────────────

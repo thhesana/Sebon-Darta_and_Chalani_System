@@ -7,6 +7,7 @@
  * unchanged. The user only sees and picks BS dates.
  *
  * Opt out for a single field with: <input type="date" data-no-bs>
+ * Limit the latest selectable date with an AD max: <input type="date" max="2026-12-22">
  * Requires: vendor/nepali-datepicker/5.0.6/nepali.datepicker.v5.0.6.min.js (+ .css)
  */
 (function () {
@@ -81,15 +82,28 @@
     bsInput.style.cursor = 'pointer';
     bsInput.style.backgroundColor = bsInput.style.backgroundColor || '#fff';
 
-    bsInput.NepaliDatePicker({
+    // An AD `max` attribute (YYYY-MM-DD) on the original input disables later dates
+    var maxAd = /^\d{4}-\d{2}-\d{2}$/.test(adInput.getAttribute('max') || '') ? adInput.getAttribute('max') : '';
+    var pickerOptions = {
       dateFormat: FMT,
       language: 'nepali',
-      miniEnglishDates: true,
+      miniEnglishDates: true
+    };
+    // The library opens an empty field at today only if minDate < today < maxDate
+    // (strict), so maxDate is set one day past the limit and that day is disabled.
+    var afterMaxBs = maxAd ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(adToBs(shiftAd(maxAd, 1))) : null;
+    if (afterMaxBs) {
+      var afterMax = { year: +afterMaxBs[1], month: +afterMaxBs[2], day: +afterMaxBs[3] };
+      pickerOptions.maxDate = afterMax;
+      pickerOptions.disableDates = [afterMax];
+    }
+
+    bsInput.NepaliDatePicker(Object.assign(pickerOptions, {
       onSelect: function (sel) {
         var bs = sel && sel.value ? sel.value : bsInput.value;
         setAd(adInput, bsToAd(bs));
       }
-    });
+    }));
 
     bsInput.addEventListener('keydown', function (e) {
       // Backspace / Delete clears the date
@@ -103,6 +117,7 @@
       if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
         e.preventDefault();
         var ad = shiftAd(adInput.value, e.key === 'ArrowUp' ? 1 : -1);
+        if (maxAd && ad > maxAd) return;   // never step past the max date
         var bs = adToBs(ad);
         if (!bs) return;
         bsInput.value = bs;
